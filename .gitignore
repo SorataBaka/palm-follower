@@ -13,3 +13,7 @@ ros2_ws/log/
 
 # Recorded by 03_gesture_drive/drive.py --debug
 experiments/03_gesture_drive/debug_log.csv
+
+# Python bytecode, rebuilt automatically
+__pycache__/
+*.pyc
