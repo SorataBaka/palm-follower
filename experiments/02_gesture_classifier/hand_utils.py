@@ -35,7 +35,11 @@ def make_detector():
     if not MODEL_PATH.exists():
         print("Downloading hand model (about 8 MB)...")
         MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(MODEL_URL, MODEL_PATH)
+        # Download to a separate file and rename it only once it's complete, so an
+        # interrupted download can't leave a broken model behind
+        partial = MODEL_PATH.with_suffix(".part")
+        urllib.request.urlretrieve(MODEL_URL, partial)
+        partial.rename(MODEL_PATH)
     options = vision.HandLandmarkerOptions(
         base_options=mp_tasks.BaseOptions(model_asset_path=str(MODEL_PATH)),
         running_mode=vision.RunningMode.VIDEO,
