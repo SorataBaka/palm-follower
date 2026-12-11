@@ -4,6 +4,9 @@ Keeps the robot from driving or turning into things the lidar sees.
 It has priority over every other command: something on the left blocks turning left,
 something behind blocks driving backward, and so on. Each movement slows down as the
 space runs out, then stops. Without fresh lidar data nothing is allowed to move.
+
+Turning on the spot swings every corner round in a circle, so the back corner sweeps
+into things on the other side too: anything inside that circle blocks turning either way.
 """
 
 import math
@@ -24,10 +27,13 @@ SIDE_MARGIN = 0.03      # extra width kept free when driving
 # the two it gets slower
 DRIVE_SPACE = (0.15, 0.40)
 TURN_SPACE = (0.10, 0.25)
+SWEEP_MARGIN = 0.03     # free space kept around the turning circle, in any direction
 
 SCAN_TIMEOUT = 0.5      # seconds without a scan before everything is blocked
 NEWEST_ONLY = QoSProfile(depth=1, reliability=ReliabilityPolicy.BEST_EFFORT)
-CLEAR = {"front": math.inf, "back": math.inf, "left": math.inf, "right": math.inf}
+SIDES = ("front", "back", "left", "right")
+# "around" is the free space outside the turning circle, in any direction
+CLEAR = {side: math.inf for side in (*SIDES, "around")}
 
 
 def add_arguments(parser):
@@ -103,6 +109,7 @@ class LidarGuard:
             "back": nearest(-x[in_path & (x < 0)]) - HALF_LENGTH,
             "left": nearest(reach[beside & (y > 0)]),
             "right": nearest(reach[beside & (y < 0)]),
+            "around": nearest(reach),
         }
 
     def ready(self):
@@ -115,9 +122,12 @@ class LidarGuard:
         if not self.enabled:
             return []
         if not self.ready():
-            return list(CLEAR)
-        return [side for side, space in self.space.items()
-                if not allowed(space, DRIVE_SPACE if side in ("front", "back") else TURN_SPACE)]
+            return list(SIDES)
+        sweep_blocked = self.space["around"] < SWEEP_MARGIN
+        return [side for side in SIDES
+                if not allowed(self.space[side],
+                               DRIVE_SPACE if side in ("front", "back") else TURN_SPACE)
+                or (sweep_blocked and side in ("left", "right"))]
 
     def limit(self, forward, turn):
         """Return (forward, turn) with everything unsafe taken out."""
@@ -128,6 +138,8 @@ class LidarGuard:
         space = self.space
         forward *= allowed(space["front" if forward > 0 else "back"], DRIVE_SPACE)
         turn *= allowed(space["left" if turn > 0 else "right"], TURN_SPACE)  # left = positive
+        if space["around"] < SWEEP_MARGIN:
+            turn = 0.0
         return forward, turn
 
     def status(self):
