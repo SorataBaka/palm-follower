@@ -151,7 +151,9 @@ class LidarGuard:
         area[:] = area // 4
         c, scale = size // 2, size / 2 / view
         if self.ready():
-            for x, y in self.points[np.abs(self.points).max(axis=1) < view]:
+            # Read it once: new scans replace self.points from another thread
+            points = self.points
+            for x, y in points[np.abs(points).max(axis=1) < view]:
                 cv2.circle(area, (int(c - y * scale), int(c - x * scale)), 1, (0, 255, 255), -1)
         blocked = self.blocked()
         e = size - 2
