@@ -1,0 +1,27 @@
+[workspace]
+authors = ["Christian Harjuno <harjuno.tian@gmail.com>"]
+channels = ['https://prefix.dev/robostack-humble', 'https://prefix.dev/conda-forge']
+name = "media_robotics"
+platforms = [ { name = "osx-latest", subdir = "osx-arm64", macos = "14" }]
+version = "0.1.0"
+
+[activation]
+# Loads the packages built from ros2_ws/src, once `pixi run build` has been run
+scripts = ["ros2_ws/activate.sh"]
+
+[tasks]
+# CMake can't find this environment's Python on its own, so point it there
+build = { cwd = "ros2_ws", cmd = "colcon build --symlink-install --cmake-args -DPython_EXECUTABLE=$CONDA_PREFIX/bin/python -DPython3_EXECUTABLE=$CONDA_PREFIX/bin/python" }
+
+[dependencies]
+ros-humble-desktop = ">=0.10.0,<0.11"
+ros-dev-tools = ">=1.0.3,<2"
+setuptools = "<80"
+
+[pypi-dependencies]
+mediapipe = ">=1.3.0,<2"
+
+[pypi-options.dependency-overrides]
+# ROS already provides OpenCV. The PyPI version MediaPipe asks for would overwrite it,
+# so this marker, which is never true, leaves it out.
+opencv-contrib-python = { version = "*", env-markers = "sys_platform == 'never'" }
